@@ -7,6 +7,7 @@
 using namespace std;
 
 const string FILE_NAME = "AddressBook.txt";
+const string USERS_FILE_NAME = "Users.txt";
 
 struct Contact
 {
@@ -18,8 +19,20 @@ struct Contact
     int id;
 };
 
+struct User
+{
+    string login;
+    string password;
+    int userID;
+};
+
+void registerUser(vector<User> &users);
+string encodePassword(string &password);
+string decodePassword(string &encodedText);
 int addNewContact(vector<Contact> &contacts, int lastContactID);
+bool checkIfUserAlreadyExists(User user, vector<User> &users);
 bool checkIfContactAlreadyExists(Contact contact, vector<Contact> &contacts);
+void saveUserToFile(User user);
 void saveContactToFile(Contact contact);
 int loadContactsFromFile(vector<Contact> &contacts);
 int updateContactsInFile(vector<Contact> &contacts);
@@ -38,52 +51,145 @@ string enterMail();
 int main()
 {
     vector<Contact> contacts;
+    vector<User> users;
     int lastContactID = 0;
+    int loggedUserID = 0;
     char choice;
 
     lastContactID = loadContactsFromFile(contacts);
 
     while (true)
     {
-        system("cls");
-        cout << ">>> KSIAZKA ADRESOWA <<<" << endl
-             << endl;
-        cout << "1. Dodaj kontakt" << endl;
-        cout << "2. Wyszukaj po imieniu" << endl;
-        cout << "3. Wyszukaj po nazwisku" << endl;
-        cout << "4. Wyswietl wszystkie kontakty" << endl;
-        cout << "5. Usun kontakt" << endl;
-        cout << "6. Edytuj kontakt" << endl;
-        cout << "9. Zakoncz program" << endl;
-
-        cout << endl
-             << "Twoj wybor: ";
-        choice = enterCharacter();
-
-        switch (choice)
+        if (!loggedUserID)
         {
-        case '1':
-            lastContactID = addNewContact(contacts, lastContactID);
-            break;
-        case '2':
-            searchContactsByFirstName(contacts);
-            break;
-        case '3':
-            searchContactsByLastName(contacts);
-            break;
-        case '4':
-            viewAllContacts(contacts);
-            break;
-        case '5':
-            lastContactID = deleteContact(contacts, lastContactID);
-            break;
-        case '6':
-            editContact(contacts);
-            break;
-        case '9':
-            exit(0);
+            system("cls");
+            cout << ">>> MENU GLOWNE <<<" << endl
+                 << endl;
+            cout << "1. Rejestracja" << endl;
+            cout << "2. Logowanie" << endl;
+            cout << "9. Koniec programu" << endl;
+
+            cout << endl
+                 << "Twoj wybor: ";
+            choice = enterCharacter();
+
+            switch (choice)
+            {
+            case '1':
+                registerUser(users);
+                break;
+            case '9':
+                exit(0);
+            }
+        }
+        else
+        {
+            system("cls");
+            cout << ">>> KSIAZKA ADRESOWA <<<" << endl
+                 << endl;
+            cout << "1. Dodaj kontakt" << endl;
+            cout << "2. Wyszukaj po imieniu" << endl;
+            cout << "3. Wyszukaj po nazwisku" << endl;
+            cout << "4. Wyswietl wszystkie kontakty" << endl;
+            cout << "5. Usun kontakt" << endl;
+            cout << "6. Edytuj kontakt" << endl;
+            cout << "9. Wyloguj sie" << endl;
+
+            cout << endl
+                 << "Twoj wybor: ";
+            choice = enterCharacter();
+
+            switch (choice)
+            {
+            case '1':
+                lastContactID = addNewContact(contacts, lastContactID);
+                break;
+            case '2':
+                searchContactsByFirstName(contacts);
+                break;
+            case '3':
+                searchContactsByLastName(contacts);
+                break;
+            case '4':
+                viewAllContacts(contacts);
+                break;
+            case '5':
+                lastContactID = deleteContact(contacts, lastContactID);
+                break;
+            case '6':
+                editContact(contacts);
+                break;
+            case '9':
+                loggedUserID = 0;
+            }
         }
     }
+}
+
+void registerUser(vector<User> &users)
+{
+    User newUser;
+    string password;
+    bool userAlreadyExists;
+
+    system("cls");
+    cout << ">>> DODAWANIE UZYTKOWNIKA <<<" << endl
+         << endl;
+    cout << "Podaj login: ";
+    newUser.login = enterText();
+
+    userAlreadyExists = checkIfUserAlreadyExists(newUser, users);
+
+    while (userAlreadyExists)
+    {
+        cout << "Taki uzytkownik juz istnieje. Wpisz inna nazwe uzytkownika: ";
+        newUser.login = enterText();
+        userAlreadyExists = checkIfUserAlreadyExists(newUser, users);
+    }
+
+    cout << "Podaj haslo: ";
+    password = enterText();
+    newUser.password = encodePassword(password);
+
+    newUser.userID = users.size() + 1;
+
+    users.push_back(newUser);
+    saveUserToFile(newUser);
+
+    cout << "Konto zalozone pomyslnie!" << endl;
+    system("pause");
+}
+
+string encodePassword(string &password)
+{
+    string encodedPassword;
+    size_t passwordLength = password.length();
+
+    for (size_t i = 0; i < passwordLength; i++)
+    {
+        int lowNibble = password[i] % 16;
+        int highNibble = password[i] / 16;
+
+        encodedPassword.push_back(lowNibble + 'A');
+        encodedPassword.push_back(highNibble + 'A');
+    }
+    return encodedPassword;
+}
+
+string decodePassword(string &encodedText)
+{
+    string decodedText;
+    size_t encodedLength = encodedText.length();
+
+    for (size_t i = 0; i + 1 < encodedLength; i += 2)
+    {
+        int lowNibble = encodedText[i] - 'A';
+        int highNibble = encodedText[i + 1] - 'A';
+
+        char decodedChar = lowNibble + highNibble * 16;
+        decodedText.push_back(decodedChar);
+    }
+    return decodedText;
 }
 
 int addNewContact(vector<Contact> &contacts, int lastContactID)
@@ -123,6 +229,21 @@ int addNewContact(vector<Contact> &contacts, int lastContactID)
     return lastContactID;
 }
 
+bool checkIfUserAlreadyExists(User user, vector<User> &users)
+{
+    bool userAlreadyExists = false;
+
+    for (User client : users)
+    {
+        if (client.login == user.login)
+        {
+            userAlreadyExists = true;
+            break;
+        }
+    }
+    return userAlreadyExists;
+}
+
 bool checkIfContactAlreadyExists(Contact contact, vector<Contact> &contacts)
 {
     bool contactAlreadyExists = false;
@@ -136,6 +257,25 @@ bool checkIfContactAlreadyExists(Contact contact, vector<Contact> &contacts)
         }
     }
     return contactAlreadyExists;
+}
+
+void saveUserToFile(User user)
+{
+    fstream file;
+
+    file.open(USERS_FILE_NAME, ios::out | ios::app);
+    if (!file.good())
+    {
+        cout << "Problem z zapisem uzytkownika do pliku!";
+        Sleep(2000);
+    }
+    else
+    {
+        file << user.userID << "|";
+        file << user.login << "|";
+        file << user.password << "|" << endl;
+    }
+    file.close();
 }
 
 void saveContactToFile(Contact contact)
