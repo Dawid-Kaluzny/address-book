@@ -29,10 +29,12 @@ struct User
 void registerUser(vector<User> &users);
 string encodePassword(string &password);
 string decodePassword(string &encodedText);
+int loginUser(vector<User> &users);
 int addNewContact(vector<Contact> &contacts, int lastContactID);
 bool checkIfUserAlreadyExists(User user, vector<User> &users);
 bool checkIfContactAlreadyExists(Contact contact, vector<Contact> &contacts);
 void saveUserToFile(User user);
+void loadUsersFromFile(vector<User> &users);
 void saveContactToFile(Contact contact);
 int loadContactsFromFile(vector<Contact> &contacts);
 int updateContactsInFile(vector<Contact> &contacts);
@@ -56,6 +58,7 @@ int main()
     int loggedUserID = 0;
     char choice;
 
+    loadUsersFromFile(users);
     lastContactID = loadContactsFromFile(contacts);
 
     while (true)
@@ -77,6 +80,9 @@ int main()
             {
             case '1':
                 registerUser(users);
+                break;
+            case '2':
+                loggedUserID = loginUser(users);
                 break;
             case '9':
                 exit(0);
@@ -192,6 +198,42 @@ string decodePassword(string &encodedText)
     return decodedText;
 }
 
+int loginUser(vector<User> &users)
+{
+    string login;
+    string password;
+
+    system("cls");
+    cout << ">>> LOGOWANIE <<<" << endl
+         << endl;
+    cout << "Podaj login: ";
+    login = enterText();
+
+    for (User user : users)
+    {
+        if (user.login == login)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                cout << "Podaj haslo. Pozostalo " << 3 - i << " prob: ";
+                password = enterText();
+                if (decodePassword(user.password) == password)
+                {
+                    cout << "Zalogowales sie!" << endl;
+                    Sleep(1500);
+                    return user.userID;
+                }
+            }
+            cout << "Podales 3 razy bledne haslo. Powrot do menu glownego!" << endl;
+            Sleep(3000);
+            return 0;
+        }
+    }
+    cout << "Nie ma uzytkownika z takim loginem" << endl;
+    Sleep(1500);
+    return 0;
+}
+
 int addNewContact(vector<Contact> &contacts, int lastContactID)
 {
     Contact newContact;
@@ -274,6 +316,48 @@ void saveUserToFile(User user)
         file << user.userID << "|";
         file << user.login << "|";
         file << user.password << "|" << endl;
+    }
+    file.close();
+}
+
+void loadUsersFromFile(vector<User> &users)
+{
+    User user;
+    fstream file;
+    string textLine;
+    int fieldIndex = 1;
+
+    file.open(USERS_FILE_NAME, ios::in);
+    if (!file.good())
+    {
+        cout << "Problem z otworzeniem pliku z uzytkownikami!";
+    }
+    else
+    {
+        while (getline(file, textLine, '|'))
+        {
+            switch (fieldIndex)
+            {
+            case 1:
+                user.userID = atoi(textLine.c_str());
+                break;
+            case 2:
+                user.login = textLine;
+                break;
+            case 3:
+                user.password = textLine;
+                break;
+            }
+            if (fieldIndex == 3)
+            {
+                users.push_back(user);
+                fieldIndex = 1;
+            }
+            else
+            {
+                fieldIndex++;
+            }
+        }
     }
     file.close();
 }
