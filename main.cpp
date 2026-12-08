@@ -30,11 +30,13 @@ void registerUser(vector<User> &users);
 string encodePassword(string &password);
 string decodePassword(string &encodedText);
 int loginUser(vector<User> &users);
+void changePassword(vector<User> &users, int loggedUserID);
 int addNewContact(vector<Contact> &contacts, int lastContactID);
 bool checkIfUserAlreadyExists(User user, vector<User> &users);
 bool checkIfContactAlreadyExists(Contact contact, vector<Contact> &contacts);
 void saveUserToFile(User user);
 void loadUsersFromFile(vector<User> &users);
+void updateUsersInFile(vector<User> &users);
 void saveContactToFile(Contact contact);
 int loadContactsFromFile(vector<Contact> &contacts);
 int updateContactsInFile(vector<Contact> &contacts);
@@ -99,6 +101,8 @@ int main()
             cout << "4. Wyswietl wszystkie kontakty" << endl;
             cout << "5. Usun kontakt" << endl;
             cout << "6. Edytuj kontakt" << endl;
+            cout << "-----------------" << endl;
+            cout << "8. Zmien haslo" << endl;
             cout << "9. Wyloguj sie" << endl;
 
             cout << endl
@@ -124,6 +128,9 @@ int main()
                 break;
             case '6':
                 editContact(contacts);
+                break;
+            case '8':
+                changePassword(users, loggedUserID);
                 break;
             case '9':
                 loggedUserID = 0;
@@ -232,6 +239,39 @@ int loginUser(vector<User> &users)
     cout << "Nie ma uzytkownika z takim loginem" << endl;
     Sleep(1500);
     return 0;
+}
+
+void changePassword(vector<User> &users, int loggedUserID)
+{
+    string newPassword;
+    string repeatedPassword;
+
+    system("cls");
+    cout << ">>> ZMIANA HASLA <<<" << endl
+         << endl;
+    cout << "Podaj nowe haslo: ";
+    newPassword = enterText();
+    cout << "Powtorz nowe haslo: ";
+    repeatedPassword = enterText();
+
+    if (newPassword == repeatedPassword)
+    {
+        for (size_t i = 0; i < users.size(); i++)
+        {
+            if (users[i].userID == loggedUserID)
+            {
+                users[i].password = encodePassword(newPassword);
+                updateUsersInFile(users);
+                cout << "Haslo zostalo zmienione!" << endl;
+                break;
+            }
+        }
+    }
+    else
+    {
+        cout << "Podales 2 rozne hasla. Haslo nie zostanie zmienione" << endl;
+    }
+    system("pause");
 }
 
 int addNewContact(vector<Contact> &contacts, int lastContactID)
@@ -357,6 +397,28 @@ void loadUsersFromFile(vector<User> &users)
             {
                 fieldIndex++;
             }
+        }
+    }
+    file.close();
+}
+
+void updateUsersInFile(vector<User> &users)
+{
+    fstream file;
+
+    file.open(USERS_FILE_NAME, ios::out | ios::trunc);
+    if (!file.good())
+    {
+        cout << "Problem z otwarciem pliku!";
+        Sleep(2000);
+    }
+    else
+    {
+        for (User user : users)
+        {
+            file << user.userID << "|";
+            file << user.login << "|";
+            file << user.password << "|" << endl;
         }
     }
     file.close();
