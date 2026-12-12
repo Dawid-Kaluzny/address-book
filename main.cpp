@@ -6,7 +6,7 @@
 
 using namespace std;
 
-const string FILE_NAME = "AddressBook.txt";
+const string CONTACTS_FILE_NAME = "AddressBook.txt";
 const string USERS_FILE_NAME = "Users.txt";
 
 struct Contact
@@ -31,14 +31,14 @@ string encodePassword(string &password);
 string decodePassword(string &encodedText);
 int loginUser(vector<User> &users);
 void changePassword(vector<User> &users, int loggedUserID);
-int addNewContact(vector<Contact> &contacts, int lastContactID);
+int addNewContact(vector<Contact> &contacts, int lastContactID, int loggedUserID);
 bool checkIfUserAlreadyExists(User user, vector<User> &users);
 bool checkIfContactAlreadyExists(Contact contact, vector<Contact> &contacts);
 void saveUserToFile(User user);
 void loadUsersFromFile(vector<User> &users);
 void updateUsersInFile(vector<User> &users);
-void saveContactToFile(Contact contact);
-int loadContactsFromFile(vector<Contact> &contacts);
+void saveContactToFile(Contact contact, int loggedUserID);
+int loadContactsFromFile(vector<Contact> &contacts, int loggedUserID);
 int updateContactsInFile(vector<Contact> &contacts);
 int deleteContact(vector<Contact> &contacts, int lastContactID);
 void editContact(vector<Contact> &contacts);
@@ -61,7 +61,6 @@ int main()
     char choice;
 
     loadUsersFromFile(users);
-    lastContactID = loadContactsFromFile(contacts);
 
     while (true)
     {
@@ -85,6 +84,7 @@ int main()
                 break;
             case '2':
                 loggedUserID = loginUser(users);
+                lastContactID = loadContactsFromFile(contacts, loggedUserID);
                 break;
             case '9':
                 exit(0);
@@ -112,7 +112,7 @@ int main()
             switch (choice)
             {
             case '1':
-                lastContactID = addNewContact(contacts, lastContactID);
+                lastContactID = addNewContact(contacts, lastContactID, loggedUserID);
                 break;
             case '2':
                 searchContactsByFirstName(contacts);
@@ -134,6 +134,7 @@ int main()
                 break;
             case '9':
                 loggedUserID = 0;
+                contacts.clear();
             }
         }
     }
@@ -274,7 +275,7 @@ void changePassword(vector<User> &users, int loggedUserID)
     system("pause");
 }
 
-int addNewContact(vector<Contact> &contacts, int lastContactID)
+int addNewContact(vector<Contact> &contacts, int lastContactID, int loggedUserID)
 {
     Contact newContact;
     bool contactAlreadyExists;
@@ -303,7 +304,7 @@ int addNewContact(vector<Contact> &contacts, int lastContactID)
     {
         newContact.id = ++lastContactID;
         contacts.push_back(newContact);
-        saveContactToFile(newContact);
+        saveContactToFile(newContact, loggedUserID);
         cout << "Kontakt zostal dodany do Twojej ksiazki adresowej!" << endl;
     }
     system("pause");
@@ -409,7 +410,7 @@ void updateUsersInFile(vector<User> &users)
     file.open(USERS_FILE_NAME, ios::out | ios::trunc);
     if (!file.good())
     {
-        cout << "Problem z otwarciem pliku!";
+        cout << "Problem z otworzeniem pliku z uzytkownikami!";
         Sleep(2000);
     }
     else
@@ -424,11 +425,11 @@ void updateUsersInFile(vector<User> &users)
     file.close();
 }
 
-void saveContactToFile(Contact contact)
+void saveContactToFile(Contact contact, int loggedUserID)
 {
     fstream file;
 
-    file.open(FILE_NAME, ios::out | ios::app);
+    file.open(CONTACTS_FILE_NAME, ios::out | ios::app);
     if (!file.good())
     {
         cout << "Problem z zapisem kontaktu do pliku!";
@@ -437,6 +438,7 @@ void saveContactToFile(Contact contact)
     else
     {
         file << contact.id << "|";
+        file << loggedUserID << "|";
         file << contact.firstName << "|";
         file << contact.lastName << "|";
         file << contact.phoneNumber << "|";
@@ -446,19 +448,19 @@ void saveContactToFile(Contact contact)
     file.close();
 }
 
-int loadContactsFromFile(vector<Contact> &contacts)
+int loadContactsFromFile(vector<Contact> &contacts, int loggedUserID)
 {
     Contact contact;
     int lastContactID = 0;
+    int userID;
     fstream file;
     string textLine;
     int fieldIndex = 1;
 
-    file.open(FILE_NAME, ios::in);
+    file.open(CONTACTS_FILE_NAME, ios::in);
     if (!file.good())
     {
         cout << "Problem z otworzeniem pliku z kontaktami!";
-        Sleep(2000);
     }
     else
     {
@@ -470,28 +472,34 @@ int loadContactsFromFile(vector<Contact> &contacts)
                 contact.id = atoi(textLine.c_str());
                 break;
             case 2:
-                contact.firstName = textLine;
+                userID = atoi(textLine.c_str());
                 break;
             case 3:
-                contact.lastName = textLine;
+                contact.firstName = textLine;
                 break;
             case 4:
-                contact.phoneNumber = textLine;
+                contact.lastName = textLine;
                 break;
             case 5:
-                contact.mail = textLine;
+                contact.phoneNumber = textLine;
                 break;
             case 6:
+                contact.mail = textLine;
+                break;
+            case 7:
                 contact.address = textLine;
                 break;
             }
-            if (fieldIndex == 6)
+            if (fieldIndex == 7)
             {
                 if (contact.id != 0)
                 {
                     lastContactID = contact.id;
                 }
-                contacts.push_back(contact);
+                if (userID == loggedUserID)
+                {
+                    contacts.push_back(contact);
+                }
                 fieldIndex = 1;
             }
             else
@@ -510,10 +518,10 @@ int updateContactsInFile(vector<Contact> &contacts)
     fstream file;
     int lastContactID = 0;
 
-    file.open(FILE_NAME, ios::out | ios::trunc);
+    file.open(CONTACTS_FILE_NAME, ios::out | ios::trunc);
     if (!file.good())
     {
-        cout << "Problem z otwarciem pliku!";
+        cout << "Problem z otworzeniem pliku z kontaktami!";
         Sleep(2000);
     }
     else
