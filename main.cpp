@@ -39,7 +39,7 @@ void loadUsersFromFile(vector<User> &users);
 void updateUsersInFile(vector<User> &users);
 void saveContactToFile(Contact contact, int loggedUserID);
 int loadContactsFromFile(vector<Contact> &contacts, int loggedUserID);
-int updateContactsInFile(vector<Contact> &contacts);
+int updateContactsInFile(vector<Contact> &contacts, Contact contactToDelete);
 int deleteContact(vector<Contact> &contacts, int lastContactID);
 void editContact(vector<Contact> &contacts);
 void searchContactsByFirstName(vector<Contact> &contacts);
@@ -513,31 +513,78 @@ int loadContactsFromFile(vector<Contact> &contacts, int loggedUserID)
     return lastContactID;
 }
 
-int updateContactsInFile(vector<Contact> &contacts)
+int updateContactsInFile(vector<Contact> &contacts, Contact contactToDelete)
 {
-    fstream file;
+    fstream sourceFile;
+    fstream targetFile;
+    string tmpFileName = "Tmp_" + CONTACTS_FILE_NAME;
+    Contact contact;
     int lastContactID = 0;
+    int userID;
+    string textLine;
+    int fieldIndex = 1;
 
-    file.open(CONTACTS_FILE_NAME, ios::out | ios::trunc);
-    if (!file.good())
+    sourceFile.open(CONTACTS_FILE_NAME, ios::in);
+    targetFile.open(tmpFileName, ios::out | ios::trunc);
+    if (!sourceFile.good() || !targetFile.good())
     {
         cout << "Problem z otworzeniem pliku z kontaktami!";
         Sleep(2000);
     }
     else
     {
-        for (Contact contact : contacts)
+        while (getline(sourceFile, textLine, '|'))
         {
-            file << contact.id << "|";
-            file << contact.firstName << "|";
-            file << contact.lastName << "|";
-            file << contact.phoneNumber << "|";
-            file << contact.mail << "|";
-            file << contact.address << "|" << endl;
-            lastContactID = contact.id;
+            switch (fieldIndex)
+            {
+            case 1:
+                contact.id = atoi(textLine.c_str());
+                break;
+            case 2:
+                userID = atoi(textLine.c_str());
+                break;
+            case 3:
+                contact.firstName = textLine;
+                break;
+            case 4:
+                contact.lastName = textLine;
+                break;
+            case 5:
+                contact.phoneNumber = textLine;
+                break;
+            case 6:
+                contact.mail = textLine;
+                break;
+            case 7:
+                contact.address = textLine;
+                break;
+            }
+            if (fieldIndex == 7)
+            {
+                if (contact.id != contactToDelete.id)
+                {
+                    targetFile << contact.id << "|";
+                    targetFile << userID << "|";
+                    targetFile << contact.firstName << "|";
+                    targetFile << contact.lastName << "|";
+                    targetFile << contact.phoneNumber << "|";
+                    targetFile << contact.mail << "|";
+                    targetFile << contact.address << "|" << endl;
+                    lastContactID = contact.id;
+                }
+                fieldIndex = 1;
+            }
+            else
+            {
+                fieldIndex++;
+            }
         }
     }
-    file.close();
+    sourceFile.close();
+    targetFile.close();
+    remove(CONTACTS_FILE_NAME.c_str());
+    rename(tmpFileName.c_str(), CONTACTS_FILE_NAME.c_str());
+
     return lastContactID;
 }
 
@@ -546,6 +593,7 @@ int deleteContact(vector<Contact> &contacts, int lastContactID)
     int id;
     int itemToDelete;
     bool contactAlreadyExists = false;
+    Contact contactToDelete;
     char choice;
 
     viewAllContacts(contacts);
@@ -563,6 +611,7 @@ int deleteContact(vector<Contact> &contacts, int lastContactID)
         {
             viewContact(contacts[i]);
             itemToDelete = i;
+            contactToDelete = contacts[i];
             contactAlreadyExists = true;
         }
     }
@@ -578,7 +627,7 @@ int deleteContact(vector<Contact> &contacts, int lastContactID)
         if (choice == 't' || choice == 'T')
         {
             contacts.erase(contacts.begin() + itemToDelete);
-            lastContactID = updateContactsInFile(contacts);
+            lastContactID = updateContactsInFile(contacts, contactToDelete);
             cout << endl
                  << "Kontakt zostal usuniety z Twojej ksiazki adresowej" << endl;
         }
@@ -687,7 +736,7 @@ void editContact(vector<Contact> &contacts)
     else
     {
         contacts[itemToEdit] = newContact;
-        updateContactsInFile(contacts);
+        updateContactsInFile(contacts, newContact);
         cout << "Kontakt zostal zaktualizowany!" << endl;
     }
     system("pause");
